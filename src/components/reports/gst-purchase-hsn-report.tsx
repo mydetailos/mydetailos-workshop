@@ -6,10 +6,6 @@ import { ReportTableEmpty } from "@/components/reports/report-table-empty";
 import { DEFAULT_REPORT_PERIOD } from "@/lib/reports/report-period-presets";
 import { buildGstPurchaseHsnRows } from "@/lib/reports/purchase-report-data";
 import { useInventoryStore } from "@/store/inventory-store";
-import {
-  GST_PURCHASE_HSN_DUMMY,
-  filterPurchaseHsnByPeriod,
-} from "@/lib/reports/gst-purchase-hsn-dummy";
 import { formatDate, formatInrFull } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -20,11 +16,10 @@ export function GstPurchaseHsnReport() {
   const parts = useInventoryStore((s) => s.parts);
   const [period, setPeriod] = useState<string>(DEFAULT_REPORT_PERIOD);
 
-  const rows = useMemo(() => {
-    const live = buildGstPurchaseHsnRows(purchases, parts, period);
-    if (live.length > 0) return live;
-    return filterPurchaseHsnByPeriod(GST_PURCHASE_HSN_DUMMY, period);
-  }, [purchases, parts, period]);
+  const rows = useMemo(
+    () => buildGstPurchaseHsnRows(purchases, parts, period),
+    [purchases, parts, period]
+  );
 
   const downloadCsv = () => {
     if (rows.length === 0) {
