@@ -18,8 +18,11 @@ import {
 } from "@/components/ui/select";
 import { useScopedExpenses, useScopedInvoices } from "@/hooks/use-scoped-data";
 import { dateInPreset, DEFAULT_REPORT_PERIOD } from "@/lib/reports/report-period-presets";
+import { buildProfitLossStock } from "@/lib/reports/profit-loss-stock";
 import { ReportPeriodSelect } from "@/components/reports/report-period-select";
 import { useSettingsStore } from "@/store/settings-store";
+import { useInventoryStore } from "@/store/inventory-store";
+import { useBranchScope } from "@/lib/branch-scope";
 import { formatInrFull } from "@/lib/utils";
 import {
   ArrowLeft,
@@ -37,9 +40,6 @@ import { recognizedExpenseAmount } from "@/lib/accounting/dashboard-metrics";
 
 const FAV_KEY = "mydetailos-pl-favourite";
 
-/** Demo stock figures when inventory is not modeled in P&amp;L yet. */
-const DUMMY_STOCK = 190050.64;
-
 type PlRow = {
   label: string;
   /** null → show "-" like the reference UI */
@@ -55,6 +55,10 @@ export function ProfitLossReport() {
   const businessName = useSettingsStore((s) => s.businessName);
   const invoices = useScopedInvoices();
   const expenses = useScopedExpenses();
+  const parts = useInventoryStore((s) => s.parts);
+  const stockMovements = useInventoryStore((s) => s.stockMovements);
+  const branchStocks = useInventoryStore((s) => s.branchStocks);
+  const { selectedBranchId } = useBranchScope();
 
   const reportHref = getReportHrefForFavouriteKey(FAV_KEY) ?? "/reports/finance/profit-loss";
   const favourite = useReportFavouritesStore((s) => s.hrefs.includes(reportHref));
@@ -78,6 +82,18 @@ export function ProfitLossReport() {
     };
   }, [invoices, expenses, period]);
 
+  const { opening: openingStock, closing: closingStock } = useMemo(
+    () =>
+      buildProfitLossStock({
+        parts,
+        movements: stockMovements,
+        branchStocks,
+        branchId: selectedBranchId,
+        period,
+      }),
+    [parts, stockMovements, branchStocks, selectedBranchId, period]
+  );
+
   const rows: PlRow[] = useMemo(
     () => [
       { label: "Sale(+)", amount: saleTotal > 0 ? saleTotal : null },
@@ -86,8 +102,8 @@ export function ProfitLossReport() {
       { label: "Dr. Note/Purchase Return(+)", amount: null },
       { label: "Tax Payable(-)", amount: null },
       { label: "Tax Receivable(+)", amount: null },
-      { label: "Opening Stock(-)", amount: DUMMY_STOCK },
-      { label: "Closing Stock(+)", amount: DUMMY_STOCK },
+      { label: "Opening Stock(-)", amount: openingStock },
+      { label: "Closing Stock(+)", amount: closingStock },
       { label: "Gross Profit", amount: null },
       { label: "Other Income(+)", amount: null },
       { label: "Indirect Expenses(-)", amount: expenseTotal > 0 ? expenseTotal : null },
@@ -96,7 +112,7 @@ export function ProfitLossReport() {
         amount: saleTotal > 0 || expenseTotal > 0 ? netSimplified : null,
       },
     ],
-    [saleTotal, expenseTotal, netSimplified]
+    [saleTotal, expenseTotal, netSimplified, openingStock, closingStock]
   );
 
   const downloadCsv = () => {
