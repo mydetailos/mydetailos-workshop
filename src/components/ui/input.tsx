@@ -13,11 +13,13 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       const el = inputRef.current;
       if (!el || type !== "number") return;
 
-      const handleWheel = (e: WheelEvent) => {
-        e.preventDefault();
+      // A focused number field changes its value on wheel. Dropping focus keeps the
+      // value and still lets the page scroll (preventDefault would block scrolling).
+      const handleWheel = () => {
+        if (document.activeElement === el) el.blur();
       };
 
-      el.addEventListener("wheel", handleWheel, { passive: false });
+      el.addEventListener("wheel", handleWheel, { passive: true });
       return () => {
         el.removeEventListener("wheel", handleWheel);
       };
