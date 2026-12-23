@@ -207,7 +207,8 @@ export function getUnitPrice(part: Part, unit: string): number {
 
 export function quantityToCanonicalSecondary(part: Part, qty: number, unit: string): number {
   if (isMlTrackedPart(part)) {
-    if (unitsMatch(unit, part.primaryUnit) || unitsMatch(unit, "Litre")) {
+    // Older service profiles stored "L", so accept every spelling of litre.
+    if (isLitreLikeUnit(unit)) {
       return litresToMl(qty);
     }
     return qty;
@@ -220,7 +221,7 @@ export function quantityToCanonicalSecondary(part: Part, qty: number, unit: stri
 
 export function canonicalSecondaryToUnitQty(part: Part, canonical: number, unit: string): number {
   if (isMlTrackedPart(part)) {
-    if (unitsMatch(unit, part.primaryUnit) || unitsMatch(unit, "Litre")) {
+    if (isLitreLikeUnit(unit)) {
       return mlToLitres(canonical);
     }
     return canonical;
@@ -229,6 +230,12 @@ export function canonicalSecondaryToUnitQty(part: Part, canonical: number, unit:
     return canonical / part.conversionFactor;
   }
   return canonical;
+}
+
+/** The same amount in another of the part's units, e.g. 0.05 Litre → 50 ML. */
+export function convertPartQuantity(part: Part, qty: number, from: string, to: string): number {
+  const perUnit = (unit: string) => quantityToCanonicalSecondary(part, 1, unit);
+  return Math.round(((qty * perUnit(from)) / perUnit(to)) * 1e6) / 1e6;
 }
 
 export function formatAvailableStock(part: Part, unit?: string): string {

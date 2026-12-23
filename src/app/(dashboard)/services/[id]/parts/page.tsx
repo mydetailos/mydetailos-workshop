@@ -25,7 +25,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { formatLitresFromMl, isMlTrackedPart } from "@/lib/inventory-units";
 import { partUsedInServices } from "@/lib/inventory/part-used-in";
-import { hasDualUnitPart, getSelectableUnits, formatAvailableStock } from "@/lib/inventory/multi-unit";
+import { hasDualUnitPart, getSelectableUnits, formatAvailableStock, convertPartQuantity } from "@/lib/inventory/multi-unit";
 
 const VEHICLE_QTY_SEGMENTS: { value: VehicleSegment; label: string }[] = [
   { value: "HATCHBACK", label: "Hatchback" },
@@ -39,19 +39,9 @@ const VEHICLE_QTY_SEGMENTS: { value: VehicleSegment; label: string }[] = [
 
 function stockLabel(p: Part): string {
   if (isMlTrackedPart(p)) {
-    return `${formatLitresFromMl(p.stockQuantityMl ?? 0)} L`;
+    return formatLitresFromMl(p.stockQuantityMl ?? 0);
   }
   return `${p.quantity} ${p.primaryUnit}`;
-}
-
-function resolvePartUnit(part: Part): string {
-  return isMlTrackedPart(part) ? "L" : part.primaryUnit;
-}
-
-/** All units that are valid for a consumption line on this part. */
-function validUnitsForPart(part: Part): string[] {
-  if (isMlTrackedPart(part)) return ["L", "ML"];
-  return getSelectableUnits(part);
 }
 
 /** Isolated row so local input state doesn't re-render the whole page on each keystroke. */
@@ -70,7 +60,7 @@ function SelectedPartRow({
   onUpdateQty: (qty: number) => void;
   onUpdateSegmentQty: (seg: VehicleSegment, value: number | null) => void;
   onUpdateRequired: (required: boolean) => void;
-  onUpdateUnit: (unit: string) => void;
+  onUpdateUnit: (unit: string, convert: (qty: number) => number) => void;
 }) {
   // line.unit is the authoritative selected unit stored in the consumption profile
   const units = part ? getSelectableUnits(part) : [line.unit];
@@ -87,6 +77,21 @@ function SelectedPartRow({
     return init;
   });
   const [vehicleQtyOpen, setVehicleQtyOpen] = useState(false);
+
+  // Switching unit keeps the same amount, so every quantity on the line is converted.
+  const changeUnit = (unit: string) => {
+    if (!part || !units.includes(unit) || unit === line.unit) return;
+    const convert = (qty: number) => convertPartQuantity(part, qty, line.unit, unit);
+    setDefaultQty(String(convert(line.quantityPerCar)));
+    setSegQtys((prev) => {
+      const next = { ...prev };
+      for (const [seg, qty] of Object.entries(line.segmentQuantities ?? {})) {
+        next[seg] = String(convert(qty));
+      }
+      return next;
+    });
+    onUpdateUnit(unit, convert);
+  };
 
   return (
     <div className="relative space-y-2 rounded-lg border border-border bg-card p-3">
@@ -114,7 +119,7 @@ function SelectedPartRow({
         {isDualUnit && (
           <div className="space-y-1">
             <Label className="text-xs font-medium">Unit</Label>
-            <Select value={line.unit} onValueChange={onUpdateUnit}>
+            <Select value={line.unit} onValueChange={changeUnit}>
               <SelectTrigger className="h-10 sm:h-9">
                 <SelectValue />
               </SelectTrigger>
@@ -224,11 +229,10 @@ export default function ConfigureServicePartsPage() {
       const part = parts.find((p) => p.id === line.partId);
       if (!part) return line;
       // Keep the unit if it is valid for this part (covers both primary and secondary units).
-      // Only reset to the default when the stored unit is completely unrecognised.
-      const valid = validUnitsForPart(part);
-      if (valid.includes(line.unit)) return line;
+      // Anything else (including the older "L") becomes the primary unit.
+      if (getSelectableUnits(part).includes(line.unit)) return line;
       hasChanges = true;
-      return { ...line, unit: resolvePartUnit(part) };
+      return { ...line, unit: part.primaryUnit };
     });
     if (!hasChanges) return;
     setCatalog((prev) =>
@@ -255,12 +259,11 @@ export default function ConfigureServicePartsPage() {
       toast.error("This part is marked for Direct Sale only.");
       return;
     }
-    const isFluid = isMlTrackedPart(p);
     const line: ServiceConsumption = {
       partId: p.id,
       partName: p.name,
-      quantityPerCar: isFluid ? 0.05 : 1,
-      unit: isFluid ? "L" : p.primaryUnit,
+      quantityPerCar: isMlTrackedPart(p) ? 0.05 : 1,
+      unit: p.primaryUnit,
       requiredPart: true,
     };
     setCatalog((prev) =>
@@ -329,15 +332,21 @@ export default function ConfigureServicePartsPage() {
     );
   }, [id, setCatalog]);
 
-  const updateUnit = useCallback((partId: string, unit: string) => {
+  const updateUnit = useCallback((partId: string, unit: string, convert: (qty: number) => number) => {
     setCatalog((prev) =>
       prev.map((s) => {
         if (s.id !== id) return s;
         return {
           ...s,
-          consumptionProfile: (s.consumptionProfile ?? []).map((l) =>
-            l.partId === partId ? { ...l, unit } : l
-          ),
+          consumptionProfile: (s.consumptionProfile ?? []).map((l) => {
+            if (l.partId !== partId) return l;
+            const segmentQuantities = l.segmentQuantities
+              ? Object.fromEntries(
+                  Object.entries(l.segmentQuantities).map(([seg, qty]) => [seg, convert(qty)])
+                )
+              : undefined;
+            return { ...l, unit, quantityPerCar: convert(l.quantityPerCar), segmentQuantities };
+          }),
         };
       })
     );
@@ -435,7 +444,7 @@ export default function ConfigureServicePartsPage() {
                     onUpdateQty={(qty) => updateQty(line.partId, qty)}
                     onUpdateSegmentQty={(seg, val) => updateSegmentQty(line.partId, seg, val)}
                     onUpdateRequired={(req) => updateRequiredPart(line.partId, req)}
-                    onUpdateUnit={(unit) => updateUnit(line.partId, unit)}
+                    onUpdateUnit={(unit, convert) => updateUnit(line.partId, unit, convert)}
                   />
                 );
               })}

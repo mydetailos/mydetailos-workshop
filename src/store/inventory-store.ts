@@ -1224,23 +1224,17 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
     const reversalMovements: StockMovement[] = [];
 
     for (const mov of jobMovements) {
-      // Add quantity back to part.
       const idx = nextParts.findIndex((p) => p.id === mov.partId);
       if (idx >= 0) {
-        const p = nextParts[idx];
-        nextParts[idx] = {
-          ...p,
-          quantity: p.quantity + (mov.displayQuantity ?? mov.quantity ?? 0),
-        };
-      }
-      // Add back to branch stock.
-      if (mov.branchId) {
-        const part = nextParts.find((p) => p.id === mov.partId);
-        if (part) {
-          const canonicalQty = mov.stockBeforeSecondary != null && mov.stockAfterSecondary != null
-            ? Math.max(0, mov.stockBeforeSecondary - mov.stockAfterSecondary)
-            : mov.quantity ?? 0;
-          const applied = applyBranchCanonicalDelta(nextStocks, part, mov.branchId, canonicalQty, now);
+        const part = nextParts[idx];
+        // Work in the smallest unit (ML, PCS, GM) so converted parts get the right amount back.
+        const amount = mov.stockBeforeSecondary != null && mov.stockAfterSecondary != null
+          ? Math.max(0, mov.stockBeforeSecondary - mov.stockAfterSecondary)
+          : quantityToCanonicalSecondary(part, mov.quantity, mov.unit);
+        nextParts[idx] = addCanonicalSecondary(part, amount);
+        // Branch stock was only reduced for parts that have branch rows.
+        if (mov.branchId && partHasBranchAllocation(nextStocks, part.id)) {
+          const applied = applyBranchCanonicalDelta(nextStocks, part, mov.branchId, amount, now);
           if (applied.ok) nextStocks = applied.stocks;
         }
       }
@@ -1251,7 +1245,7 @@ export const useInventoryStore = create<InventoryStore>((set, get) => ({
         type: "IN",
         quantity: mov.quantity,
         unit: mov.unit,
-        reason: `Stock returned — job card ${jobNumber} deleted`,
+        reason: `Stock returned — job card ${jobNumber} cancelled`,
         jobCardId,
         performedBy: "system",
         createdAt: now,

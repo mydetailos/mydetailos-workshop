@@ -136,7 +136,10 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
       toast.error("This job card can no longer be edited");
       return false;
     }
-    const next = { ...prev, ...updates };
+    // Stock is returned only when a job that already took it (at Ready) is cancelled.
+    const returnStock =
+      updates.status === "CANCELLED" && prev.status !== "CANCELLED" && !!prev.inventoryConsumedAt;
+    const next = { ...prev, ...updates, ...(returnStock ? { inventoryConsumedAt: undefined } : {}) };
     const user = useAuthStore.getState().user;
     const hasInvoice = useInvoiceStore.getState().invoices.some((inv) => inv.jobCardId === id);
     const pricingDecision = evaluateJobCardPricingWrite({
@@ -162,7 +165,6 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
     }
     try {
       await putCollectionDocument("jobCards", id, next);
-      return true;
     } catch (err) {
       set((state) => ({
         jobCards: state.jobCards.map((jc) => (jc.id === id ? prev : jc)),
@@ -172,21 +174,16 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
       }
       throw err;
     }
+    if (returnStock) {
+      const { useInventoryStore } = await import("@/store/inventory-store");
+      useInventoryStore.getState().revertDeductionForJobCard(id, prev.jobNumber);
+    }
+    return true;
   },
 
   deleteJobCard: async (id) => {
-    const jobCard = get().jobCards.find((jc) => jc.id === id);
-    // 1. Revert any inventory deducted for this job card back to stock.
-    if (jobCard?.inventoryConsumedAt) {
-      try {
-        const { useInventoryStore } = await import("@/store/inventory-store");
-        useInventoryStore.getState().revertDeductionForJobCard(id, jobCard.jobNumber);
-      } catch {
-        // Non-critical — deletion proceeds even if stock reversal fails.
-      }
-    }
-
-    // 2. Find and delete linked invoice, reversing any wallet deduction first.
+    // Deleting never returns stock; only cancelling does (see updateJobCard).
+    // 1. Find and delete linked invoice, reversing any wallet deduction first.
     const invoiceStore = useInvoiceStore.getState();
     const linkedInvoice = invoiceStore.invoices.find((inv) => inv.jobCardId === id);
     if (linkedInvoice) {
