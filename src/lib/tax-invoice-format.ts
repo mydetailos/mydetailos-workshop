@@ -376,6 +376,27 @@ export function buildTaxInvoicePrintHtml(
   const rawUpi = business.bankUpi?.trim();
   const isUpiConfigured = rawUpi && rawUpi.length > 0 && !rawUpi.includes("[UPI ID");
 
+  // Only filled bank fields are printed; the box is left out until the owner adds some.
+  const bankRowsHtml = [
+    ["Bank Name", business.bankName],
+    ["Branch", business.bankBranch],
+    ["Account No", business.bankAccountNumber],
+    ["IFSC Code", business.bankIfsc],
+    ["UPI / PayTM", business.bankUpi],
+  ]
+    .filter(([, value]) => value?.trim())
+    .map(
+      ([label, value]) =>
+        `<p><span class="lbl">${label}:</span> <strong>${escapeHtml(value)}</strong></p>`
+    )
+    .join("");
+  const bankDetailsHtml = bankRowsHtml
+    ? `<div class="box" style="margin-top: 10px;">
+        <h3>BANK DETAILS</h3>
+        <div class="box-inner">${bankRowsHtml}</div>
+      </div>`
+    : "";
+
   let qrCodeSvgHtml = "";
   if (isUpiConfigured) {
     try {
@@ -868,16 +889,7 @@ table.inv .b { font-weight: 700; color: #171717; }
         ${termsHtml}${notesHtml}
       </div>
       
-      <div class="box" style="margin-top: 10px;">
-        <h3>BANK DETAILS</h3>
-        <div class="box-inner">
-          <p><span class="lbl">Bank Name:</span> <strong>${escapeHtml(business.bankName)}</strong></p>
-          <p><span class="lbl">Branch:</span> <strong>${escapeHtml(business.bankBranch)}</strong></p>
-          <p><span class="lbl">Account No:</span> <strong>${escapeHtml(business.bankAccountNumber)}</strong></p>
-          <p><span class="lbl">IFSC Code:</span> <strong>${escapeHtml(business.bankIfsc)}</strong></p>
-          <p><span class="lbl">UPI / PayTM:</span> <strong>${escapeHtml(business.bankUpi)}</strong></p>
-        </div>
-      </div>
+      ${bankDetailsHtml}
 
       ${isUpiConfigured ? `
       <div class="box" style="margin-top: 10px; display: flex; align-items: center; gap: 12px; padding: 10px; border: 1.5px solid #3b82f6; border-radius: 4px; background: #eff6ff;">

@@ -675,6 +675,13 @@ export default function SettingsPage() {
   };
 
   const handleSave = (section: string) => {
+    const turningGstOn =
+      settings.gstRegistrationStatus === "NOT_REGISTERED" && gstRegistrationStatus === "REGISTERED";
+    if (turningGstOn && !gstin.trim()) {
+      toast.error("Enter your GSTIN to turn on GST");
+      return;
+    }
+
     if (section === "Business profile") {
       settings.setBusinessProfile({
         gstRegistrationStatus,
@@ -1150,7 +1157,7 @@ export default function SettingsPage() {
                       <Input
                         value={legalEntity}
                         onChange={(e) => setLegalEntity(e.target.value)}
-                        placeholder="e.g. Samriddhi Agencies"
+                        placeholder="Registered business name (as on GST certificate)"
                       />
                       <p className="text-[11px] text-muted-foreground">
                         Registered legal entity associated with your GSTIN (shown as &ldquo;(Legal Entity)&rdquo; on tax invoices).

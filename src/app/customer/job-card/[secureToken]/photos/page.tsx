@@ -3,6 +3,7 @@
 import { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { apiGet } from "@/lib/api-client";
+import { resolveUploadsPublicUrl } from "@/lib/api-base";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -165,7 +166,7 @@ export default function CustomerPhotosPage() {
           <div className="flex items-center gap-2.5">
             {businessSettings.logoUrl ? (
               <img
-                src={businessSettings.logoUrl}
+                src={resolveUploadsPublicUrl(businessSettings.logoUrl)}
                 alt={businessSettings.businessName}
                 className="h-8 w-8 rounded-md object-cover"
               />
