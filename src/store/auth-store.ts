@@ -44,8 +44,8 @@ interface AuthState {
   applyAuthPayload: (data: AuthSessionPayload) => void;
   /** Validates JWT with `/api/auth/me` or clears session */
   ensureValidSession: () => Promise<void>;
-  sendLoginOtp: (phone: string) => Promise<SendLoginOtpResult>;
-  verifyLoginOtp: (phone: string, code: string) => Promise<VerifyLoginOtpResult>;
+  sendLoginOtp: (email: string) => Promise<SendLoginOtpResult>;
+  verifyLoginOtp: (email: string, code: string) => Promise<VerifyLoginOtpResult>;
   login: (email: string, password: string) => Promise<boolean>;
   logout: () => void;
   setBranch: (branch: Branch) => void;
@@ -127,16 +127,16 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      sendLoginOtp: async (phone: string) => {
-        const digits = phone.replace(/\D/g, "");
-        if (digits.length !== 10) {
-          return { ok: false as const, message: "Enter a valid 10-digit mobile number" };
+      sendLoginOtp: async (email: string) => {
+        const address = email.trim().toLowerCase();
+        if (!address.includes("@")) {
+          return { ok: false as const, message: "Enter a valid email address" };
         }
         try {
           const res = await fetch(buildApiUrl("/api/auth/otp/send"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone: digits }),
+            body: JSON.stringify({ email: address }),
           });
           const body = (await res.json()) as {
             data?: {
@@ -168,17 +168,17 @@ export const useAuthStore = create<AuthState>()(
         }
       },
 
-      verifyLoginOtp: async (phone: string, code: string): Promise<VerifyLoginOtpResult> => {
-        const digits = phone.replace(/\D/g, "");
+      verifyLoginOtp: async (email: string, code: string): Promise<VerifyLoginOtpResult> => {
+        const address = email.trim().toLowerCase();
         const trimmed = code.replace(/\D/g, "");
-        if (digits.length !== 10 || trimmed.length < 4) {
-          return { ok: false, message: "Enter a valid 10-digit mobile number and 4-digit code" };
+        if (!address.includes("@") || trimmed.length < 4) {
+          return { ok: false, message: "Enter a valid email address and verification code" };
         }
         try {
           const res = await fetch(buildApiUrl("/api/auth/otp/verify"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone: digits, code: trimmed }),
+            body: JSON.stringify({ email: address, code: trimmed }),
           });
           const body = (await res.json()) as {
             data: {

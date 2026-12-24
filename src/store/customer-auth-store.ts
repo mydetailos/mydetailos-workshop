@@ -24,17 +24,23 @@ interface CustomerAuthState {
     organizationSlug?: string | null
   ) => Promise<{ ok: true; organizationSlug?: string } | { ok: false; message: string }>;
 
-  /** Send OTP via WhatsApp to customer mobile (tenant-scoped via organizationSlug or auto-resolved). */
+  /** Email a login code to the customer (tenant-scoped via organizationSlug or auto-resolved). */
   sendOtp: (
-    phone: string,
-    organizationSlug?: string | null
-  ) => Promise<{ ok: true; delivery?: string; hint?: string; organizationSlug?: string; organizationName?: string } | { ok: false; message: string }>;
+    email: string,
+    organizationSlug?: string | null,
+    organizationId?: string | null
+  ) => Promise<
+    | { ok: true; delivery?: string; hint?: string; organizationSlug?: string; organizationName?: string }
+    | { ok: true; multipleWorkshops: true; workshops: { id: string; name: string; slug: string | null }[] }
+    | { ok: false; message: string }
+  >;
 
-  /** Login with mobile and OTP (tenant-scoped via organizationSlug or auto-resolved). */
+  /** Login with email and OTP (tenant-scoped via organizationSlug or auto-resolved). */
   loginWithOtp: (
-    phone: string,
+    email: string,
     otp: string,
-    organizationSlug?: string | null
+    organizationSlug?: string | null,
+    organizationId?: string | null
   ) => Promise<{ ok: true; organizationSlug?: string } | { ok: false; message: string }>;
   
   /** Verify and apply JWT session */
@@ -125,14 +131,16 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
         }
       },
 
-      sendOtp: async (phone: string, organizationSlug?: string | null) => {
-        const digits = phone.replace(/\D/g, "");
-        if (digits.length !== 10) {
-          return { ok: false, message: "Enter a valid 10-digit mobile number" };
+      sendOtp: async (email: string, organizationSlug?: string | null, organizationId?: string | null) => {
+        const address = email.trim().toLowerCase();
+        if (!address.includes("@")) {
+          return { ok: false, message: "Enter a valid email address" };
         }
         const slug = typeof organizationSlug === "string" ? organizationSlug.trim() : "";
-        const payload: Record<string, string> = { phone: digits };
+        const orgId = typeof organizationId === "string" ? organizationId.trim() : "";
+        const payload: Record<string, string> = { email: address };
         if (slug) payload.organizationSlug = slug;
+        if (orgId) payload.organizationId = orgId;
 
         try {
           const res = await fetch(buildApiUrl("/api/auth/customer/otp/send"), {
@@ -148,6 +156,8 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
               hint?: string;
               organizationSlug?: string;
               organizationName?: string;
+              multipleWorkshops?: boolean;
+              workshops?: { id: string; name: string; slug: string | null }[];
             } | null;
             error?: { message?: string } | null;
           };
@@ -157,6 +167,10 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
               ok: false,
               message: body.error?.message ?? "Unable to send OTP. Please try again.",
             };
+          }
+
+          if (body.data.multipleWorkshops) {
+            return { ok: true, multipleWorkshops: true, workshops: body.data.workshops ?? [] };
           }
 
           return {
@@ -174,18 +188,25 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
         }
       },
 
-      loginWithOtp: async (phone: string, otp: string, organizationSlug?: string | null) => {
-        const digits = phone.replace(/\D/g, "");
-        if (digits.length !== 10) {
-          return { ok: false, message: "Enter a valid 10-digit mobile number" };
+      loginWithOtp: async (
+        email: string,
+        otp: string,
+        organizationSlug?: string | null,
+        organizationId?: string | null
+      ) => {
+        const address = email.trim().toLowerCase();
+        if (!address.includes("@")) {
+          return { ok: false, message: "Enter a valid email address" };
         }
         const otpDigits = otp.replace(/\D/g, "");
         if (otpDigits.length !== 6 && otpDigits.length !== 4) {
           return { ok: false, message: "Enter a valid verification code" };
         }
         const slug = typeof organizationSlug === "string" ? organizationSlug.trim() : "";
-        const payload: Record<string, string> = { phone: digits, otp: otpDigits };
+        const orgId = typeof organizationId === "string" ? organizationId.trim() : "";
+        const payload: Record<string, string> = { email: address, otp: otpDigits };
         if (slug) payload.organizationSlug = slug;
+        if (orgId) payload.organizationId = orgId;
 
         try {
           const res = await fetch(buildApiUrl("/api/auth/customer/login"), {
