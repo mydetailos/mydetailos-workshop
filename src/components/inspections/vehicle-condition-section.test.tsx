@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
 import "@testing-library/jest-dom/vitest";
 import { VehicleConditionSection } from "./vehicle-condition-section";
-import { vehicleConditionArea, vehicleConditionLocationAtSvgPoint } from "@/lib/vehicle-condition-geometry";
+import { normalizeVehicleConditionLocation, vehicleConditionArea, vehicleConditionLocationAtSvgPoint } from "@/lib/vehicle-condition-geometry";
 import type { VehicleConditionPin } from "@/types/inspection";
 
 afterEach(() => cleanup());
@@ -30,8 +30,8 @@ describe("vehicle condition", () => {
     [226, 130, "LEFT_FENDER", "Left Fender"],
     [374, 130, "RIGHT_FENDER", "Right Fender"],
     [300, 158, "WINDSHIELD", "Windshield"],
-    [224, 200, "DRIVER_GATE", "Driver Gate"],
-    [376, 200, "PASSENGER_GATE", "Passenger Gate"],
+    [224, 200, "PASSENGER_GATE", "Passenger Gate"],
+    [376, 200, "DRIVER_GATE", "Driver Gate"],
     [300, 215, "SUNROOF", "Sunroof"],
     [300, 272, "WINDOWS", "Windows"],
     [224, 265, "LEFT_REAR_PASSENGER_GATE", "Left Side Rear Passenger Gate"],
@@ -43,6 +43,13 @@ describe("vehicle condition", () => {
   ] as const)("detects SVG region (%s, %s) as %s", (x, y, location, label) => {
     expect(vehicleConditionLocationAtSvgPoint(x, y)).toBe(location);
     expect(vehicleConditionArea((x / 6), (y / 4.05))).toBe(label);
+  });
+
+  it("labels saved front-door pins by side for right-hand-drive cars", () => {
+    expect(normalizeVehicleConditionLocation("DRIVER_GATE", 35.8, 49.4)).toBe("PASSENGER_GATE");
+    expect(normalizeVehicleConditionLocation("PASSENGER_GATE", 64.2, 49.4)).toBe("DRIVER_GATE");
+    expect(normalizeVehicleConditionLocation("LEFT_FRONT", 35.8, 49.4)).toBe("PASSENGER_GATE");
+    expect(normalizeVehicleConditionLocation("RIGHT_FRONT", 64.2, 49.4)).toBe("DRIVER_GATE");
   });
 
   it("adds a relative-coordinate pin with the active type and next stable number", () => {
@@ -64,22 +71,22 @@ describe("vehicle condition", () => {
   it("shows the pin name only while hovering and hides it when the pointer leaves", () => {
     const labelText = (text: string) => (_: string, element: Element | null) =>
       Boolean(element && element.textContent === text && element.classList.contains("rounded-full"));
-    const condition: VehicleConditionPin = { id: "pin-1", number: 1, type: "DENT", x: 64.2, y: 49.4, location: "PASSENGER_GATE", area: "Passenger Gate" };
+    const condition: VehicleConditionPin = { id: "pin-1", number: 1, type: "DENT", x: 64.2, y: 49.4, location: "DRIVER_GATE", area: "Driver Gate" };
     render(<VehicleConditionSection {...emptyProps} conditions={[condition]} />);
     const blueprint = screen.getByRole("group", { name: "Vehicle blueprint" });
-    const pin = screen.getByRole("button", { name: "Condition 1: Dent at Passenger Gate" });
+    const pin = screen.getByRole("button", { name: "Condition 1: Dent at Driver Gate" });
     vi.spyOn(blueprint, "getBoundingClientRect").mockReturnValue({ left: 100, top: 100, width: 400, height: 200, right: 500, bottom: 300, x: 100, y: 100, toJSON: () => ({}) });
 
     fireEvent.pointerMove(blueprint, { clientX: 300, clientY: 157 });
     expect(screen.getByText(labelText("Scratch • Hood"))).toBeInTheDocument();
-    expect(screen.queryByText(labelText("Dent • Passenger Gate"))).not.toBeInTheDocument();
+    expect(screen.queryByText(labelText("Dent • Driver Gate"))).not.toBeInTheDocument();
 
     fireEvent.pointerEnter(pin);
-    expect(screen.getByText(labelText("Dent • Passenger Gate"))).toBeInTheDocument();
+    expect(screen.getByText(labelText("Dent • Driver Gate"))).toBeInTheDocument();
     expect(screen.queryByText(labelText("Scratch • Hood"))).not.toBeInTheDocument();
 
     fireEvent.pointerLeave(pin);
-    expect(screen.queryByText(labelText("Dent • Passenger Gate"))).not.toBeInTheDocument();
+    expect(screen.queryByText(labelText("Dent • Driver Gate"))).not.toBeInTheDocument();
 
     fireEvent.pointerLeave(blueprint);
     expect(screen.queryByText(labelText("Scratch • Hood"))).not.toBeInTheDocument();
@@ -134,7 +141,7 @@ describe("vehicle condition", () => {
     };
     render(<Harness />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Condition 1: Scratch at Driver Gate" }));
+    fireEvent.click(screen.getByRole("button", { name: "Condition 1: Scratch at Passenger Gate" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Condition type for 1" }));
     fireEvent.click(await screen.findByRole("option", { name: "Paint Chip" }));
     expect(onConditionsChange).toHaveBeenLastCalledWith([expect.objectContaining({ ...condition, type: "PAINT_CHIP" })]);
@@ -157,7 +164,7 @@ describe("vehicle condition", () => {
     fireEvent.pointerMove(blueprint, { pointerId: 1, clientX: 215, clientY: 200 });
     fireEvent.pointerUp(blueprint, { pointerId: 1, clientX: 215, clientY: 200 });
 
-    expect(screen.getByRole("button", { name: "Condition 1: Scratch at Driver Gate" })).toHaveStyle({ left: "35.8%", top: "49.4%" });
+    expect(screen.getByRole("button", { name: "Condition 1: Scratch at Passenger Gate" })).toHaveStyle({ left: "35.8%", top: "49.4%" });
   });
 
   it("clears all pins without changing overall condition", () => {

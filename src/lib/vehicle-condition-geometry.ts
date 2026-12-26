@@ -24,9 +24,9 @@ export const vehicleConditionLocationLabels: Record<VehicleConditionLocation, st
 const LEGACY_VEHICLE_CONDITION_LOCATIONS: Record<string, VehicleConditionLocation> = {
   ROOF: "SUNROOF",
   REAR_WINDOW: "WINDOWS",
-  LEFT_FRONT: "DRIVER_GATE",
+  LEFT_FRONT: "PASSENGER_GATE",
   LEFT_REAR: "LEFT_REAR_PASSENGER_GATE",
-  RIGHT_FRONT: "PASSENGER_GATE",
+  RIGHT_FRONT: "DRIVER_GATE",
   RIGHT_REAR: "RIGHT_REAR_PASSENGER_GATE",
 };
 
@@ -34,11 +34,18 @@ export function isVehicleConditionLocation(value: string | null | undefined): va
   return Boolean(value && value in vehicleConditionLocationLabels);
 }
 
+/** Indian cars are right-hand drive: the driver door is on the right of the blueprint. */
+function frontDoorForSide(xPercent: number): VehicleConditionLocation {
+  return xPercent >= 50 ? "DRIVER_GATE" : "PASSENGER_GATE";
+}
+
 export function normalizeVehicleConditionLocation(
   location: string | null | undefined,
   xPercent: number,
   yPercent: number
 ): VehicleConditionLocation {
+  // Pins saved before the doors were swapped carry the old key, so trust the pin's side instead.
+  if (location === "DRIVER_GATE" || location === "PASSENGER_GATE") return frontDoorForSide(xPercent);
   if (isVehicleConditionLocation(location)) return location;
   if (location && location in LEGACY_VEHICLE_CONDITION_LOCATIONS) {
     return LEGACY_VEHICLE_CONDITION_LOCATIONS[location];
@@ -60,8 +67,8 @@ export const vehicleConditionRegions: VehicleConditionRegion[] = [
   { location: "LEFT_FENDER", points: [[214, 100], [246, 98], [248, 148], [238, 168], [214, 160], [208, 128]] },
   { location: "RIGHT_FENDER", points: [[386, 100], [354, 98], [352, 148], [362, 168], [386, 160], [392, 128]] },
   { location: "WINDSHIELD", points: [[246, 142], [300, 132], [354, 142], [360, 176], [240, 176]] },
-  { location: "DRIVER_GATE", points: [[208, 168], [240, 168], [244, 236], [220, 242], [206, 228]] },
-  { location: "PASSENGER_GATE", points: [[392, 168], [360, 168], [356, 236], [380, 242], [394, 228]] },
+  { location: "PASSENGER_GATE", points: [[208, 168], [240, 168], [244, 236], [220, 242], [206, 228]] },
+  { location: "DRIVER_GATE", points: [[392, 168], [360, 168], [356, 236], [380, 242], [394, 228]] },
   { location: "SUNROOF", points: [[256, 184], [344, 184], [342, 246], [258, 246]] },
   { location: "LEFT_REAR_PASSENGER_GATE", points: [[206, 236], [244, 236], [242, 292], [222, 300], [205, 278]] },
   { location: "RIGHT_REAR_PASSENGER_GATE", points: [[394, 236], [356, 236], [358, 292], [378, 300], [395, 278]] },
