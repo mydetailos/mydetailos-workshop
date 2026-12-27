@@ -15,12 +15,12 @@ import { cn } from "@/lib/utils";
 
 type LoginMethod = "whatsapp" | "emailOtp" | "password";
 
-/** Set to true to offer emailed login codes alongside WhatsApp. */
-const EMAIL_OTP_ENABLED = false;
+/** How login codes are delivered: "whatsapp" or "email". */
+const OTP_CHANNEL = "email" as "whatsapp" | "email";
+const otpMethod: LoginMethod = OTP_CHANNEL === "whatsapp" ? "whatsapp" : "emailOtp";
 
 const loginMethodTabs: { method: LoginMethod; label: string }[] = [
-  { method: "whatsapp", label: "WhatsApp OTP" },
-  ...(EMAIL_OTP_ENABLED ? [{ method: "emailOtp" as const, label: "Email OTP" }] : []),
+  { method: otpMethod, label: OTP_CHANNEL === "whatsapp" ? "WhatsApp OTP" : "Email OTP" },
   { method: "password", label: "Password" },
 ];
 
@@ -88,7 +88,7 @@ export default function CustomerLoginPage() {
   const tenantHref = useTenantPath();
   const { login, sendOtp, loginWithOtp, isAuthenticated } = useCustomerAuthStore();
 
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>("whatsapp");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>(otpMethod);
   const [phone, setPhone] = useState("");
   const [otpEmail, setOtpEmail] = useState("");
   const [workshopChoices, setWorkshopChoices] = useState<{ id: string; name: string; slug: string | null }[]>([]);
@@ -274,12 +274,7 @@ export default function CustomerLoginPage() {
         </div>
 
         {/* Method Switcher */}
-        <div
-          className={cn(
-            "grid p-1 rounded-xl bg-slate-100 border border-slate-200 text-[13px] font-semibold mb-6 sm:text-sm",
-            loginMethodTabs.length === 3 ? "grid-cols-3" : "grid-cols-2"
-          )}
-        >
+        <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 text-[13px] font-semibold mb-6 sm:text-sm">
           {loginMethodTabs.map(({ method, label }) => (
             <button
               key={method}
@@ -352,7 +347,7 @@ export default function CustomerLoginPage() {
                       className="block w-full rounded-md border-2 border-slate-300 bg-transparent px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-0 disabled:opacity-50"
                     />
                     <p className="mt-2 text-xs text-slate-500">
-                      No email saved with the workshop? Use WhatsApp OTP or your password.
+                      No email saved with the workshop? Use your password instead.
                     </p>
                   </div>
                 )}
@@ -569,10 +564,10 @@ export default function CustomerLoginPage() {
                   <span>Having trouble with password?</span>
                   <button
                     type="button"
-                    onClick={() => switchMethod("whatsapp")}
+                    onClick={() => switchMethod(otpMethod)}
                     className="font-semibold underline hover:text-teal-900 text-teal-700"
                   >
-                    Use WhatsApp OTP →
+                    {OTP_CHANNEL === "whatsapp" ? "Use WhatsApp OTP →" : "Use Email OTP →"}
                   </button>
                 </div>
               </div>
