@@ -24,9 +24,12 @@ interface CustomerAuthState {
     organizationSlug?: string | null
   ) => Promise<{ ok: true; organizationSlug?: string } | { ok: false; message: string }>;
 
-  /** Email a login code to the customer (tenant-scoped via organizationSlug or auto-resolved). */
+  /**
+   * Send a login code: a mobile number gets it on WhatsApp, an email address by email
+   * (tenant-scoped via organizationSlug or auto-resolved).
+   */
   sendOtp: (
-    email: string,
+    contact: string,
     organizationSlug?: string | null,
     organizationId?: string | null
   ) => Promise<
@@ -35,9 +38,9 @@ interface CustomerAuthState {
     | { ok: false; message: string }
   >;
 
-  /** Login with email and OTP (tenant-scoped via organizationSlug or auto-resolved). */
+  /** Login with the mobile number or email the code was sent to, plus the OTP. */
   loginWithOtp: (
-    email: string,
+    contact: string,
     otp: string,
     organizationSlug?: string | null,
     organizationId?: string | null
@@ -51,6 +54,21 @@ interface CustomerAuthState {
   
   /** Logout and clear session */
   logout: () => void;
+}
+
+type OtpContactPayload =
+  | { ok: true; byEmail: boolean; fields: Record<string, string> }
+  | { ok: false; message: string };
+
+function otpContactPayload(contact: string): OtpContactPayload {
+  const trimmed = contact.trim();
+  if (trimmed.includes("@")) {
+    return { ok: true, byEmail: true, fields: { email: trimmed.toLowerCase() } };
+  }
+  const digits = trimmed.replace(/\D/g, "");
+  return digits.length === 10
+    ? { ok: true, byEmail: false, fields: { phone: digits } }
+    : { ok: false, message: "Enter a valid 10-digit mobile number" };
 }
 
 export const useCustomerAuthStore = create<CustomerAuthState>()(
@@ -131,14 +149,15 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
         }
       },
 
-      sendOtp: async (email: string, organizationSlug?: string | null, organizationId?: string | null) => {
-        const address = email.trim().toLowerCase();
-        if (!address.includes("@")) {
-          return { ok: false, message: "Enter a valid email address" };
-        }
+      sendOtp: async (contact: string, organizationSlug?: string | null, organizationId?: string | null) => {
+        const contactPayload = otpContactPayload(contact);
+        if (!contactPayload.ok) return contactPayload;
         const slug = typeof organizationSlug === "string" ? organizationSlug.trim() : "";
         const orgId = typeof organizationId === "string" ? organizationId.trim() : "";
-        const payload: Record<string, string> = { email: address };
+        const payload: Record<string, string> = {
+          ...contactPayload.fields,
+          ...(contactPayload.byEmail ? { channel: "email" } : {}),
+        };
         if (slug) payload.organizationSlug = slug;
         if (orgId) payload.organizationId = orgId;
 
@@ -189,22 +208,20 @@ export const useCustomerAuthStore = create<CustomerAuthState>()(
       },
 
       loginWithOtp: async (
-        email: string,
+        contact: string,
         otp: string,
         organizationSlug?: string | null,
         organizationId?: string | null
       ) => {
-        const address = email.trim().toLowerCase();
-        if (!address.includes("@")) {
-          return { ok: false, message: "Enter a valid email address" };
-        }
+        const contactPayload = otpContactPayload(contact);
+        if (!contactPayload.ok) return contactPayload;
         const otpDigits = otp.replace(/\D/g, "");
         if (otpDigits.length !== 6 && otpDigits.length !== 4) {
           return { ok: false, message: "Enter a valid verification code" };
         }
         const slug = typeof organizationSlug === "string" ? organizationSlug.trim() : "";
         const orgId = typeof organizationId === "string" ? organizationId.trim() : "";
-        const payload: Record<string, string> = { email: address, otp: otpDigits };
+        const payload: Record<string, string> = { ...contactPayload.fields, otp: otpDigits };
         if (slug) payload.organizationSlug = slug;
         if (orgId) payload.organizationId = orgId;
 

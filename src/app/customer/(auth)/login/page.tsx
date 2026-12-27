@@ -2,7 +2,7 @@
 
 import { FormEvent, useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { Eye, EyeOff, KeyRound, Loader2, Mail } from "lucide-react";
+import { Eye, EyeOff, Loader2, Mail, MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { useCustomerAuthStore } from "@/store/customer-auth-store";
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,16 @@ import { useTenantPath, useTenantSlug } from "@/components/tenant/tenant-context
 import { marketingHomeUrl } from "@/lib/marketing-site";
 import { cn } from "@/lib/utils";
 
-type LoginMethod = "otp" | "password";
+type LoginMethod = "whatsapp" | "emailOtp" | "password";
+
+/** Set to true to offer emailed login codes alongside WhatsApp. */
+const EMAIL_OTP_ENABLED = false;
+
+const loginMethodTabs: { method: LoginMethod; label: string }[] = [
+  { method: "whatsapp", label: "WhatsApp OTP" },
+  ...(EMAIL_OTP_ENABLED ? [{ method: "emailOtp" as const, label: "Email OTP" }] : []),
+  { method: "password", label: "Password" },
+];
 
 type PublicBranding = {
   businessName: string;
@@ -79,7 +88,7 @@ export default function CustomerLoginPage() {
   const tenantHref = useTenantPath();
   const { login, sendOtp, loginWithOtp, isAuthenticated } = useCustomerAuthStore();
 
-  const [loginMethod, setLoginMethod] = useState<LoginMethod>("otp");
+  const [loginMethod, setLoginMethod] = useState<LoginMethod>("whatsapp");
   const [phone, setPhone] = useState("");
   const [otpEmail, setOtpEmail] = useState("");
   const [workshopChoices, setWorkshopChoices] = useState<{ id: string; name: string; slug: string | null }[]>([]);
@@ -147,17 +156,21 @@ export default function CustomerLoginPage() {
     setChosenOrgId(null);
   }
 
+  const byWhatsApp = loginMethod === "whatsapp";
+  const otpContact = byWhatsApp ? phone : otpEmail.trim();
+  const otpContactValid = byWhatsApp ? phone.length === 10 : otpEmail.trim().includes("@");
+
   async function handleSendOtp(organizationId?: string) {
     if (resendCountdown > 0 && otpSent) return;
-    if (!otpEmail.trim().includes("@")) {
-      setError("Enter a valid email address");
+    if (!otpContactValid) {
+      setError(byWhatsApp ? "Enter a valid 10-digit mobile number" : "Enter a valid email address");
       return;
     }
     setError(null);
     setOtpHint(null);
     setLoading(true);
 
-    const result = await sendOtp(otpEmail, currentSlug, organizationId ?? chosenOrgId);
+    const result = await sendOtp(otpContact, currentSlug, organizationId ?? chosenOrgId);
     setLoading(false);
 
     if (result.ok && "multipleWorkshops" in result) {
@@ -173,8 +186,10 @@ export default function CustomerLoginPage() {
       setOtp("");
       setOtpSent(true);
       setResendCountdown(30);
-      setOtpHint(result.hint ?? "OTP sent to your email address.");
-      toast.success("Verification code sent to your email");
+      setOtpHint(
+        result.hint ?? (byWhatsApp ? "OTP sent to your WhatsApp number." : "OTP sent to your email address.")
+      );
+      toast.success(byWhatsApp ? "Verification code sent on WhatsApp" : "Verification code sent to your email");
     } else {
       setError(result.message);
       toast.error(result.message);
@@ -189,7 +204,7 @@ export default function CustomerLoginPage() {
     setError(null);
     setLoading(true);
 
-    const result = await loginWithOtp(otpEmail, digits, currentSlug, chosenOrgId);
+    const result = await loginWithOtp(otpContact, digits, currentSlug, chosenOrgId);
     setLoading(false);
 
     if (result.ok) {
@@ -259,65 +274,88 @@ export default function CustomerLoginPage() {
         </div>
 
         {/* Method Switcher */}
-        <div className="grid grid-cols-2 p-1 rounded-xl bg-slate-100 border border-slate-200 text-sm font-semibold mb-6">
-          <button
-            type="button"
-            onClick={() => switchMethod("otp")}
-            className={cn(
-              "py-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5",
-              loginMethod === "otp"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            <Mail className="size-4 text-teal-600" />
-            Email OTP
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMethod("password")}
-            className={cn(
-              "py-2 rounded-lg transition-all text-center flex items-center justify-center gap-1.5",
-              loginMethod === "password"
-                ? "bg-white text-slate-900 shadow-sm"
-                : "text-slate-600 hover:text-slate-900"
-            )}
-          >
-            <KeyRound className="size-4 text-teal-600" />
-            Password
-          </button>
+        <div
+          className={cn(
+            "grid p-1 rounded-xl bg-slate-100 border border-slate-200 text-[13px] font-semibold mb-6 sm:text-sm",
+            loginMethodTabs.length === 3 ? "grid-cols-3" : "grid-cols-2"
+          )}
+        >
+          {loginMethodTabs.map(({ method, label }) => (
+            <button
+              key={method}
+              type="button"
+              onClick={() => switchMethod(method)}
+              className={cn(
+                "whitespace-nowrap py-2 rounded-lg transition-all text-center",
+                loginMethod === method
+                  ? "bg-white text-slate-900 shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
+              )}
+            >
+              {label}
+            </button>
+          ))}
         </div>
 
-        {loginMethod === "otp" ? (
+        {loginMethod !== "password" ? (
           <form onSubmit={handleOtpSubmit} className="space-y-5">
             {!otpSent ? (
               <>
-                <div className="text-left">
-                  <label
-                    htmlFor="otp-email"
-                    className="mb-1.5 block text-sm font-medium text-slate-600"
-                  >
-                    Email
-                  </label>
-                  <input
-                    id="otp-email"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="example@gmail.com"
-                    value={otpEmail}
-                    onChange={(e) => {
-                      setOtpEmail(e.target.value);
-                      setWorkshopChoices([]);
-                      setChosenOrgId(null);
-                    }}
-                    required
-                    disabled={loading}
-                    className="block w-full rounded-md border-2 border-slate-300 bg-transparent px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-0 disabled:opacity-50"
-                  />
-                  <p className="mt-2 text-xs text-slate-500">
-                    No email saved with the workshop? Log in with your password, or contact the workshop.
-                  </p>
-                </div>
+                {byWhatsApp ? (
+                  <div className="text-left">
+                    <label
+                      htmlFor="otp-phone"
+                      className="mb-1.5 block text-sm font-medium text-slate-600"
+                    >
+                      Mobile Number
+                    </label>
+                    <div className="flex gap-2">
+                      <div className="flex h-[50px] shrink-0 items-center justify-center rounded-md border-2 border-slate-300 bg-slate-50 px-3 text-sm text-slate-500">
+                        +91
+                      </div>
+                      <input
+                        id="otp-phone"
+                        type="tel"
+                        inputMode="numeric"
+                        autoComplete="tel-national"
+                        placeholder="10-digit mobile number"
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value.replace(/\D/g, "").slice(0, 10))}
+                        required
+                        maxLength={10}
+                        disabled={loading}
+                        className="block w-full rounded-md border-2 border-slate-300 bg-transparent px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-0 disabled:opacity-50"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-left">
+                    <label
+                      htmlFor="otp-email"
+                      className="mb-1.5 block text-sm font-medium text-slate-600"
+                    >
+                      Email
+                    </label>
+                    <input
+                      id="otp-email"
+                      type="email"
+                      autoComplete="email"
+                      placeholder="example@gmail.com"
+                      value={otpEmail}
+                      onChange={(e) => {
+                        setOtpEmail(e.target.value);
+                        setWorkshopChoices([]);
+                        setChosenOrgId(null);
+                      }}
+                      required
+                      disabled={loading}
+                      className="block w-full rounded-md border-2 border-slate-300 bg-transparent px-3 py-3 text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none focus:ring-0 disabled:opacity-50"
+                    />
+                    <p className="mt-2 text-xs text-slate-500">
+                      No email saved with the workshop? Use WhatsApp OTP or your password.
+                    </p>
+                  </div>
+                )}
 
                 {workshopChoices.length > 0 ? (
                   <div className="space-y-2">
@@ -339,7 +377,7 @@ export default function CustomerLoginPage() {
                   <Button
                     type="submit"
                     size="lg"
-                    disabled={loading || !otpEmail.trim().includes("@")}
+                    disabled={loading || !otpContactValid}
                     className="w-full h-11 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-medium shadow-sm"
                   >
                     {loading ? (
@@ -347,6 +385,8 @@ export default function CustomerLoginPage() {
                         <Loader2 className="mr-2 size-4 animate-spin" />
                         Sending OTP...
                       </>
+                    ) : byWhatsApp ? (
+                      "Send OTP via WhatsApp"
                     ) : (
                       "Send OTP to email"
                     )}
@@ -357,8 +397,14 @@ export default function CustomerLoginPage() {
               <>
                 <div className="flex items-center justify-between p-3 rounded-lg bg-slate-50 border border-slate-200">
                   <div className="flex min-w-0 items-center gap-2">
-                    <Mail className="size-4 shrink-0 text-teal-600" />
-                    <span className="truncate text-sm font-medium text-slate-800">{otpEmail.trim()}</span>
+                    {byWhatsApp ? (
+                      <MessageCircle className="size-4 shrink-0 text-teal-600" />
+                    ) : (
+                      <Mail className="size-4 shrink-0 text-teal-600" />
+                    )}
+                    <span className="truncate text-sm font-medium text-slate-800">
+                      {byWhatsApp ? `+91 ${phone}` : otpEmail.trim()}
+                    </span>
                   </div>
                   <button
                     type="button"
@@ -523,10 +569,10 @@ export default function CustomerLoginPage() {
                   <span>Having trouble with password?</span>
                   <button
                     type="button"
-                    onClick={() => switchMethod("otp")}
+                    onClick={() => switchMethod("whatsapp")}
                     className="font-semibold underline hover:text-teal-900 text-teal-700"
                   >
-                    Use Email OTP →
+                    Use WhatsApp OTP →
                   </button>
                 </div>
               </div>
