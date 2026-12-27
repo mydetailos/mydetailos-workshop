@@ -8,37 +8,37 @@
 
 export const TWILIO_TEMPLATE_SIDS = {
   // Customer & Portal
-  CUSTOMER_WELCOME: "HXa15928c2342c1604e358f8152a79dd45", // cust_welcome_utility_v2 (approved UTILITY)
-  CUSTOMER_OFFER: "HXb1df2e500a3b7cc1e1c75b221bec2311", // customer_offer_coupon_v3 (approved MARKETING)
-  AUTH_VERIFICATION: "HXf1c8e1cbd228b0ab0700445712169f1e", // WhatsApp authentication (OTP)
+  CUSTOMER_WELCOME: "HXbb23ba1d550c3c57e4d2d5339de7381d", // cust_welcome_utility_v2_w2 (approved UTILITY)
+  CUSTOMER_OFFER: "HX3bf8b0fb0d7e2866c89a9e60bb8b3689", // customer_offer_coupon_v3_w2 (approved MARKETING)
+  AUTH_VERIFICATION: "HX30675f5e22a62a0894e9ee80a397e81a", // mydetailos_auth_otp_v4 (WhatsApp authentication OTP)
 
   // Service & Reminders
-  BOOKING_CONFIRMED: "HX5cce05db094a51b93ca5341691275165", // booking_confirmed_v2 (UTILITY)
-  MEMBERSHIP_WELCOME: "HXc44af52a93227efe07cb3d1707fc71aa", // membership_welcome_v2 (UTILITY)
-  JOB_CARD_CREATED: "HXbc4e0ac2bdef379fe6acc1b3a7f128c1", // job_card_created_v3 (approved UTILITY)
-  JOB_CARD_READY: "HX67fe4e7fead33acd40e482197767bdf8", // job_card_ready_for_pickup (UTILITY)
-  JOB_DELIVERED: "HXf36d3b11526768d4623e917fd9b52b3c", // job_delivered_confirmation (UTILITY)
-  PICKUP_DROP_UPDATE: "HX2d50b69272c7d70a86ddb879f4002a93", // pickup_drop_update_v2 (UTILITY)
-  SERVICE_REMINDER: "HX7eb233c8252b14bee9403c8eb4bd1fea", // service_reminder_exact
-  INSPECTION_REPORT: "HXe3ca0b811651060e2d338d598eef2270", // inspection_report_v2
+  BOOKING_CONFIRMED: "HXb9cb59e5a900a7c96334dd0b30f4e363", // booking_confirmed_v2_w2 (UTILITY)
+  MEMBERSHIP_WELCOME: "HX939598e8bb4358a49548086a910c28c6", // membership_welcome_v2_w2 (UTILITY)
+  JOB_CARD_CREATED: "HXeec117449f995e0da65198daa6d3a5dc", // job_card_created_v3_w2 (approved UTILITY)
+  JOB_CARD_READY: "HXdf88a99171a3694bf610418f8c69bc87", // job_card_ready_for_pickup_w2 (UTILITY)
+  JOB_DELIVERED: "HXfd3b8ca435470fda76863b3be0fa1411", // job_delivered_confirmation_w2 (UTILITY)
+  PICKUP_DROP_UPDATE: "HX9023aa61396bb4dc8d12dc6c57815a27", // pickup_drop_update_v2_w2 (UTILITY)
+  SERVICE_REMINDER: "HXd8cf20fdcb5badd5e482954213afa78f", // service_reminder_exact_w2
+  INSPECTION_REPORT: "HX594ee70c444ae11d6336984d31f975eb", // inspection_report_v2_w2
 
   // Invoices & Billing
-  INVOICE_CREATED: "HX80046e56ada2f400631a63e821f530f9", // invoice_created_collect_car (UTILITY)
-  PAYMENT_RECEIVED: "HX8f6f9a652fe4e845e48f3305d3a212d3", // payment_received_invoice_link (UTILITY)
-  PAYMENT_PENDING: "HX429538b3d8638a6ef9c0aff78dc0c933", // payment_pending_exact_v2
+  INVOICE_CREATED: "HXc70762db577c362cd9906bed9cd0e2cd", // invoice_created_collect_car_w2 (UTILITY)
+  PAYMENT_RECEIVED: "HX384de84f8f0257afb11da238edaceb2a", // payment_received_invoice_link_w2 (UTILITY)
+  PAYMENT_PENDING: "HX1d70033a4bd7e7856f5304c0ea5963b0", // payment_pending_exact_v2_w2
 
   // SaaS / Studio Owner
-  OWNER_TRIAL_LOGIN: "HX017ae6f1929692e858e682d6ce214cc4", // owner_trial_started_utility (approved UTILITY)
-  OWNER_TRIAL_EXPIRING_REMINDER: "HX45af808870cab6c07b1fbee3f5b4f80a", // trial_expiring_reminder_v1 (UTILITY)
-  OWNER_TRIAL_EXPIRED: "HX0d17b4d75645d165b231a0d86b32e876", // trial_expired_v1 (UTILITY)
-  OWNER_SUBSCRIPTION_EXPIRING_REMINDER: "HX25e04dd54564f85f7a27b1269952d8db", // sub_expiring_reminder_v1 (UTILITY)
-  OWNER_SUBSCRIPTION_EXPIRED: "HX54f7800d178682b39fdbfe1e3f329497", // subscription_expired_v1 (UTILITY)
-  OWNER_PLAN_ACTIVATED: "HX6614aca21b384ae0eb0089e30eb11981", // owner_plan_activated_exact
-  OWNER_PAYMENT_LINK: "HX1bede6b642ec0b693a58bb793bb99558", // owner_payment_link_exact
+  OWNER_TRIAL_LOGIN: "HX3957704480d7df0f70f08e614c711d32", // owner_trial_started_utility_w2 (approved UTILITY)
+  OWNER_TRIAL_EXPIRING_REMINDER: "HXd0df5af4e0e7d028854c1263109a2b0c", // trial_expiring_reminder_v1_w2 (UTILITY)
+  OWNER_TRIAL_EXPIRED: "HXd66b1f003c93d1ba5fbc43ca3d2f1582", // trial_expired_v1_w2 (UTILITY)
+  OWNER_SUBSCRIPTION_EXPIRING_REMINDER: "HX3f2e09e3bfe683bc28d593f63938a0f0", // sub_expiring_reminder_v1_w2 (UTILITY)
+  OWNER_SUBSCRIPTION_EXPIRED: "HXe813bf5bf78b5c2fc036944e684952d9", // subscription_expired_v1_w2 (UTILITY)
+  OWNER_PLAN_ACTIVATED: "HXb7f4697f6615fd3f2b6fe556797297d0", // owner_plan_activated_bill_view_w2
+  OWNER_PAYMENT_LINK: "HX03c22da750f6878163a978aea80ddc58", // owner_payment_link_exact_w2
 };
 
 /**
- * Job Card Created (job_card_created_v3: HXbc4e0ac2bdef379fe6acc1b3a7f128c1)
+ * Job Card Created (job_card_created_v3_w2: HXeec117449f995e0da65198daa6d3a5dc)
  * Template:
  * "Hi {{1}}! 👋
  *  Your job card has been created at {{2}}. 🚗
@@ -74,7 +74,7 @@ export function buildJobCardCreatedVariables(opts: {
 }
 
 /**
- * Job Card Ready for Pickup (job_card_ready_for_pickup: HX67fe4e7fead33acd40e482197767bdf8)
+ * Job Card Ready for Pickup (job_card_ready_for_pickup_w2: HXdf88a99171a3694bf610418f8c69bc87)
  * Template:
  * "Hi {{1}}! 🎉
  *  Your vehicle is ready for pickup from {{2}}. 🚗✨
@@ -112,7 +112,7 @@ export function buildJobReadyForPickupVariables(opts: {
 }
 
 /**
- * Invoice Created / Collect Car (invoice_created_collect_car: HX80046e56ada2f400631a63e821f530f9)
+ * Invoice Created / Collect Car (invoice_created_collect_car_w2: HXc70762db577c362cd9906bed9cd0e2cd)
  * Template:
  * "Hi {{1}}! 🧾
  *  Your invoice has been generated for your vehicle at {{2}}.
@@ -152,7 +152,7 @@ export function buildInvoiceCreatedVariables(opts: {
 }
 
 /**
- * Payment Received (payment_received_invoice_link: HX8f6f9a652fe4e845e48f3305d3a212d3)
+ * Payment Received (payment_received_invoice_link_w2: HX384de84f8f0257afb11da238edaceb2a)
  * Template:
  * "Hi {{1}}! ✅
  *  We have received your payment for {{2}}.
@@ -194,7 +194,7 @@ export function buildPaymentReceivedVariables(opts: {
 }
 
 /**
- * Job Delivered (job_delivered_confirmation: HXf36d3b11526768d4623e917fd9b52b3c)
+ * Job Delivered (job_delivered_confirmation_w2: HXfd3b8ca435470fda76863b3be0fa1411)
  * Template:
  * "Hi {{1}}! 🎉
  *  Your vehicle {{3}} has been successfully delivered from {{2}}.
@@ -228,7 +228,7 @@ export function buildJobDeliveredVariables(opts: {
 }
 
 /**
- * Customer Welcome (cust_welcome_utility_v2: HXa15928c2342c1604e358f8152a79dd45)
+ * Customer Welcome (cust_welcome_utility_v2_w2: HXbb23ba1d550c3c57e4d2d5339de7381d)
  * Template:
  * "Hi {{1}}!
  *  Welcome to {{2}}. 🚗
@@ -256,7 +256,7 @@ export function buildCustomerWelcomeVariables(
 }
 
 /**
- * Service Reminder (service_reminder_exact: HX7eb233c8252b14bee9403c8eb4bd1fea)
+ * Service Reminder (service_reminder_exact_w2: HXd8cf20fdcb5badd5e482954213afa78f)
  * Template:
  * "Hi {{1}}, Friendly reminder from {{2}} regarding your vehicle.
  *  Reminder: {{3}} | Customer: {{4}} | Vehicle: {{5}} | Due: {{6}} | Note: {{7}}
@@ -283,7 +283,7 @@ export function buildServiceReminderVariables(opts: {
 }
 
 /**
- * Payment Pending / Ledger Reminder (payment_pending_exact_v2: HX429538b3d8638a6ef9c0aff78dc0c933)
+ * Payment Pending / Ledger Reminder (payment_pending_exact_v2_w2: HX1d70033a4bd7e7856f5304c0ea5963b0)
  * Template:
  * "Hi sir/ma'am, Your payment of {{1}} is pending on invoice {{2}}.
  *  View invoice: {{3}} | View full ledger statement: {{4}}
@@ -306,7 +306,7 @@ export function buildPaymentPendingVariables(opts: {
 }
 
 /**
- * Inspection Report Ready (inspection_report_v2: HXe3ca0b811651060e2d338d598eef2270)
+ * Inspection Report Ready (inspection_report_v2_w2: HX594ee70c444ae11d6336984d31f975eb)
  * Template:
  * "Hello {{2}}, Your vehicle {{3}} inspection report {{4}} is ready at {{5}}.
  *  Diagnostic summary: overall health is {{6}}... Address: {{7}} Need help? Contact us at {{8}}."
@@ -333,7 +333,7 @@ export function buildInspectionReportVariables(opts: {
 }
 
 /**
- * Booking Confirmed (booking_confirmed_v2: HX5cce05db094a51b93ca5341691275165)
+ * Booking Confirmed (booking_confirmed_v2_w2: HXb9cb59e5a900a7c96334dd0b30f4e363)
  * Template:
  * "Hi {{1}}! 👋
  *  Your booking has been confirmed at {{2}}. 🚗
@@ -366,7 +366,7 @@ export function buildBookingConfirmedVariables(opts: {
 }
 
 /**
- * Membership Welcome (membership_welcome_v2: HXc44af52a93227efe07cb3d1707fc71aa)
+ * Membership Welcome (membership_welcome_v2_w2: HX939598e8bb4358a49548086a910c28c6)
  * Template:
  * "Hi {{1}}! 🎉
  *  Your {{3}} membership is now active at {{2}}! ⭐
@@ -408,7 +408,7 @@ export function buildMembershipWelcomeVariables(opts: {
 }
 
 /**
- * Trial Expired (trial_expired_v1: HX0d17b4d75645d165b231a0d86b32e876)
+ * Trial Expired (trial_expired_v1_w2: HXd66b1f003c93d1ba5fbc43ca3d2f1582)
  * Template:
  * "Hi {{1}}! ⚠️
  *  Your free trial for {{2}} on My Detail OS has expired.
@@ -436,7 +436,7 @@ export function buildOwnerTrialExpiredVariables(opts: {
 }
 
 /**
- * Subscription Expired (subscription_expired_v1: HX54f7800d178682b39fdbfe1e3f329497)
+ * Subscription Expired (subscription_expired_v1_w2: HXe813bf5bf78b5c2fc036944e684952d9)
  * Template:
  * "Hi {{1}}! ⚠️
  *  Your {{3}} subscription for {{2}} on My Detail OS has expired.
@@ -466,7 +466,7 @@ export function buildOwnerSubscriptionExpiredVariables(opts: {
 }
 
 /**
- * Trial Expiring Reminder (trial_expiring_reminder_v1: HX45af808870cab6c07b1fbee3f5b4f80a)
+ * Trial Expiring Reminder (trial_expiring_reminder_v1_w2: HXd0df5af4e0e7d028854c1263109a2b0c)
  * Template:
  * "Hi {{1}}! ⏳
  *  Friendly reminder: your free trial for {{2}} on My Detail OS is expiring in {{3}}.
@@ -496,7 +496,7 @@ export function buildOwnerTrialExpiringReminderVariables(opts: {
 }
 
 /**
- * Subscription Expiring Reminder (sub_expiring_reminder_v1: HX25e04dd54564f85f7a27b1269952d8db)
+ * Subscription Expiring Reminder (sub_expiring_reminder_v1_w2: HX3f2e09e3bfe683bc28d593f63938a0f0)
  * Template:
  * "Hi {{1}}! ⏳
  *  Friendly reminder: your {{3}} subscription for {{2}} on My Detail OS is expiring in {{4}}.
@@ -528,7 +528,7 @@ export function buildOwnerSubscriptionExpiringReminderVariables(opts: {
 }
 
 /**
- * Pickup & Drop Update (pickup_drop_update_v2: HX2d50b69272c7d70a86ddb879f4002a93)
+ * Pickup & Drop Update (pickup_drop_update_v2_w2: HX9023aa61396bb4dc8d12dc6c57815a27)
  * Template:
  * "Hi {{1}}! 🚗
  *  Here is an update on your vehicle {{2}} from {{3}}:
@@ -562,7 +562,7 @@ export function buildPickupDropUpdateVariables(opts: {
 }
 
 /**
- * Customer Offer & Festive Coupon (customer_offer_coupon_v3: HXb1df2e500a3b7cc1e1c75b221bec2311)
+ * Customer Offer & Festive Coupon (customer_offer_coupon_v3_w2: HX3bf8b0fb0d7e2866c89a9e60bb8b3689)
  * Template:
  * "Hello {{1}}! 👋🎉
  * 
