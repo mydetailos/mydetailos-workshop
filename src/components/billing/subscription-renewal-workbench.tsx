@@ -40,6 +40,7 @@ import type {
 import { openRazorpayCheckout, type RazorpayCheckoutPayload } from "@/lib/razorpay-checkout";
 import { peekSaasReferral } from "@/lib/saas-referral";
 import { PlanCtaButton } from "@/components/billing/plan-cta-link";
+import { BusinessDetailsDialog } from "@/components/billing/business-details-dialog";
 
 type RenewResult = {
   entitlement: OrganizationEntitlement;
@@ -205,6 +206,7 @@ export function SubscriptionRenewalWorkbench({
   const [history, setHistory] = useState<SubscriptionRenewalHistoryRow[]>([]);
   const [quoteLoading, setQuoteLoading] = useState(false);
   const [renewLoading, setRenewLoading] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [onlineCheckout, setOnlineCheckout] = useState(false);
   const [addonBranchesInput, setAddonBranchesInput] = useState("0");
@@ -613,6 +615,14 @@ export function SubscriptionRenewalWorkbench({
 
   return (
     <div className="space-y-6">
+      <BusinessDetailsDialog
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        onConfirmed={() => {
+          setDetailsOpen(false);
+          void submitRenewal();
+        }}
+      />
       <div>
         <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold">
           <Calculator className="h-4 w-4 text-primary" />
@@ -919,7 +929,7 @@ export function SubscriptionRenewalWorkbench({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => void submitRenewal()}
+                onClick={() => setDetailsOpen(true)}
                 disabled={renewLoading || quoteLoading}
               >
                 {renewLoading

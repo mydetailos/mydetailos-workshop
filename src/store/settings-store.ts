@@ -326,6 +326,10 @@ interface SettingsState extends SerializableAppSettings {
       >
     >
   ) => void;
+  /** Like setBusinessProfile, but saves right away and rejects if the server refuses. */
+  saveBusinessProfile: (
+    profile: Parameters<SettingsState["setBusinessProfile"]>[0]
+  ) => Promise<void>;
   setReferralRewardAmount: (amount: number) => void;
   setNewCustomerDiscount: (amount: number) => void;
   setWhatsappReminderEnabled: (enabled: boolean) => void;
@@ -380,6 +384,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setBusinessProfile: (profile) => {
     set((state) => ({ ...state, ...profile }));
     scheduleAppSettingsSync(get);
+  },
+
+  saveBusinessProfile: async (profile) => {
+    set((state) => ({ ...state, ...profile }));
+    if (settingsSyncTimer) {
+      clearTimeout(settingsSyncTimer);
+      settingsSyncTimer = null;
+    }
+    await putSingletonDocument("appSettings", sliceSerializable(get()));
   },
 
   setInvoiceSettings: (settings) => {

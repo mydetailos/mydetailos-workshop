@@ -28,6 +28,7 @@ import {
   dialogMobileSheetHeaderClasses,
 } from "@/components/ui/dialog";
 import { PlanCtaButton } from "@/components/billing/plan-cta-link";
+import { BusinessDetailsDialog } from "@/components/billing/business-details-dialog";
 import type { OrganizationEntitlement, PlanCode, SubscriptionPricingBreakdown } from "@/types";
 import { openRazorpayCheckout, type RazorpayCheckoutPayload } from "@/lib/razorpay-checkout";
 import { peekSaasReferral } from "@/lib/saas-referral";
@@ -811,9 +812,10 @@ export function SubscriptionRenewDialog({
 export function SubscriptionRenewBanner() {
   const entitlement = useOrganizationStore((s) => s.entitlement);
   const [renewOpen, setRenewOpen] = useState(false);
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   useEffect(() => {
-    const handler = () => setRenewOpen(true);
+    const handler = () => setDetailsOpen(true);
     window.addEventListener("subscription:open-renew", handler);
     return () => window.removeEventListener("subscription:open-renew", handler);
   }, []);
@@ -845,8 +847,22 @@ export function SubscriptionRenewBanner() {
     (typeof daysLeft === "number" && daysLeft <= 30) ||
     countdown?.expired === true;
 
+  const dialogs = (
+    <>
+      <BusinessDetailsDialog
+        open={detailsOpen}
+        onOpenChange={setDetailsOpen}
+        onConfirmed={() => {
+          setDetailsOpen(false);
+          setRenewOpen(true);
+        }}
+      />
+      <SubscriptionRenewDialog open={renewOpen} onOpenChange={setRenewOpen} />
+    </>
+  );
+
   if (!showBanner && !renewOpen) {
-    return <SubscriptionRenewDialog open={renewOpen} onOpenChange={setRenewOpen} />;
+    return dialogs;
   }
 
   // Only go red when expired / locked — trial with days left stays cream like demo.
@@ -943,7 +959,7 @@ export function SubscriptionRenewBanner() {
               type="button"
               size="sm"
               className="h-7 sm:h-8 shrink-0 rounded-md bg-[#FB8612] px-2.5 sm:px-3 text-xs font-semibold text-white hover:bg-[#e5780f]"
-              onClick={() => setRenewOpen(true)}
+              onClick={() => setDetailsOpen(true)}
             >
               <span className="sm:hidden">{isTrial ? "Upgrade" : "Renew"}</span>
               <span className="hidden sm:inline">{ctaLabel}</span>
@@ -951,7 +967,7 @@ export function SubscriptionRenewBanner() {
           </div>
         </div>
       ) : null}
-      <SubscriptionRenewDialog open={renewOpen} onOpenChange={setRenewOpen} />
+      {dialogs}
     </>
   );
 }
