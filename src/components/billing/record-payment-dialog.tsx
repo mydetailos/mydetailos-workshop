@@ -225,6 +225,7 @@ export function RecordPaymentDialog({
           remarks: `Payment received for ${invoice.invoiceNumber}`,
           party: invoice.customerName,
           mode: paymentMethod.replace(/_/g, " "),
+          invoiceId: invoice.id,
         });
       }
 

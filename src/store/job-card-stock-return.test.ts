@@ -14,7 +14,9 @@ vi.mock("@/lib/domain-data-loader", () => ({
 
 import { deleteCollectionDocument, postCollectionSnapshot } from "@/lib/collection-sync";
 import { revalidateDomainResources } from "@/lib/domain-data-loader";
+import { useCashBankStore } from "@/store/cash-bank-store";
 import { useInvoiceStore } from "@/store/invoice-store";
+import { buildDaybookRows } from "@/lib/reports/transaction-report-data";
 import { useInventoryStore } from "@/store/inventory-store";
 import { useJobCardStore } from "@/store/job-card-store";
 import { getCanonicalStockSecondary } from "@/lib/inventory/multi-unit";
@@ -83,8 +85,70 @@ describe("stock on job card cancel and delete", () => {
     expect(deleteCollectionDocument).toHaveBeenCalledWith("jobCards", "job");
     expect(useInvoiceStore.getState().invoices.map((inv) => inv.id)).toEqual(["inv-3"]);
     expect(revalidateDomainResources).toHaveBeenCalledWith(
-      expect.arrayContaining(["parts", "stockMovements", "branchStocks"])
+      expect.arrayContaining(["parts", "stockMovements", "branchStocks", "cashBank", "invoices"])
     );
+  });
+
+  it("removes the job payment from the daybook", async () => {
+    readyJob(PAIRS[0]);
+    useInvoiceStore.setState({
+      invoices: [
+        {
+          id: "inv-1",
+          jobCardId: "job",
+          invoiceNumber: "INV-1",
+          customerName: "Asha",
+          status: "PAID",
+          payments: [{ id: "pay-1", invoiceId: "inv-1", amount: 500, method: "CASH", paidAt: "2026-08-18T10:00:00.000Z" }],
+        },
+      ] as Invoice[],
+    });
+    useCashBankStore.setState({
+      accounts: [{ id: "cash", type: "cash", displayName: "Cash in Hand", balance: 500 }],
+      transactions: [
+        {
+          id: "txn-1",
+          accountId: "cash",
+          date: "2026-08-18",
+          rowType: "ADJUST_ADD",
+          party: "Asha",
+          received: 500,
+          balanceAfter: 500,
+          notes: "Payment received for INV-1",
+        },
+        {
+          id: "txn-keep",
+          accountId: "cash",
+          date: "2026-08-18",
+          rowType: "ADJUST_ADD",
+          party: "Other",
+          received: 100,
+          balanceAfter: 600,
+          notes: "Payment received for INV-2",
+        },
+      ],
+    });
+    const before = buildDaybookRows(
+      useInvoiceStore.getState().invoices,
+      [],
+      useCashBankStore.getState().transactions,
+      "custom:2026-08-01:2026-08-31",
+      "All Transactions"
+    );
+    expect(before.rows.some((row) => row.txnNo === "pay-1")).toBe(true);
+    expect(before.rows.some((row) => row.txnNo === "txn-1")).toBe(true);
+
+    await useJobCardStore.getState().deleteJobCard("job");
+
+    const after = buildDaybookRows(
+      useInvoiceStore.getState().invoices,
+      [],
+      useCashBankStore.getState().transactions,
+      "custom:2026-08-01:2026-08-31",
+      "All Transactions"
+    );
+    expect(after.rows.some((row) => row.txnNo === "pay-1" || row.txnNo === "txn-1")).toBe(false);
+    expect(after.rows.some((row) => row.txnNo === "txn-keep")).toBe(true);
   });
 
   it("waits for an in-flight stock save before deleting", async () => {

@@ -67,12 +67,39 @@ export interface CashBankTransaction {
   received?: number;
   balanceAfter: number;
   notes?: string;
+  /** Invoice that created this receipt, when the payment was recorded against one. */
+  invoiceId?: string;
+}
+
+/** Receipts posted for invoice payments, including older rows that only stored the invoice number in notes. */
+export function cashBankReceiptBelongsToInvoices(
+  txn: Pick<CashBankTransaction, "invoiceId" | "notes">,
+  invoices: { id: string; invoiceNumber: string }[]
+): boolean {
+  if (txn.invoiceId && invoices.some((inv) => inv.id === txn.invoiceId)) return true;
+  const notes = txn.notes?.trim() ?? "";
+  return invoices.some((inv) => inv.invoiceNumber && notes === `Payment received for ${inv.invoiceNumber}`);
+}
+
+const pendingPersists = new Set<Promise<void>>();
+
+/** Waits for cash and bank saves already sent to the server. */
+export async function flushCashBankPersist(): Promise<void> {
+  while (pendingPersists.size > 0) {
+    await Promise.allSettled(pendingPersists);
+  }
 }
 
 function persist(accounts: CashBankAccount[], transactions: CashBankTransaction[]) {
-  return putSingletonDocument("cashBank", { accounts, transactions }).catch((err) => {
-    if (process.env.NODE_ENV !== "production") console.error(err);
-  });
+  const pending: Promise<void> = putSingletonDocument("cashBank", { accounts, transactions })
+    .catch((err) => {
+      if (process.env.NODE_ENV !== "production") console.error(err);
+    })
+    .finally(() => {
+      pendingPersists.delete(pending);
+    });
+  pendingPersists.add(pending);
+  return pending;
 }
 
 export interface CashBankStore {
@@ -93,6 +120,7 @@ export interface CashBankStore {
     remarks?: string;
     party?: string;
     mode?: string;
+    invoiceId?: string;
   }) => void;
   /** Debit an account (vendor payout, expense). */
   recordOutgoing: (input: {
@@ -158,7 +186,7 @@ export const useCashBankStore = create<CashBankStore>((set, get) => ({
     });
   },
 
-  adjustBalance: ({ accountId, amount, add, dateIso, remarks, party, mode }) => {
+  adjustBalance: ({ accountId, amount, add, dateIso, remarks, party, mode, invoiceId }) => {
     if (amount <= 0) return;
     const state = get();
     const acc = state.accounts.find((a) => a.id === accountId);
@@ -178,6 +206,7 @@ export const useCashBankStore = create<CashBankStore>((set, get) => ({
       received: add ? amount : undefined,
       balanceAfter: newBal,
       notes: remarks,
+      ...(invoiceId ? { invoiceId } : {}),
     };
     set((s) => {
       const accounts = s.accounts.map((a) => (a.id === accountId ? { ...a, balance: newBal } : a));

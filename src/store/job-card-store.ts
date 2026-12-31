@@ -144,22 +144,35 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
   },
 
   deleteJobCard: async (id) => {
-    // The server also returns used stock and removes the job's invoices and audit trail.
-    const [{ useInventoryStore, flushInventorySnapshots }, { useActivityLogStore, flushActivityLogWrites }] =
-      await Promise.all([import("@/store/inventory-store"), import("@/store/activity-log-store")]);
-    // Let in-flight stock and audit writes land first so they can't undo the cleanup.
-    await Promise.all([flushInventorySnapshots(), flushActivityLogWrites()]);
+    // The server also returns used stock and removes the job's invoices, cash-bank receipts and audit trail.
+    const [
+      { useInventoryStore, flushInventorySnapshots },
+      { useActivityLogStore, flushActivityLogWrites },
+      { flushCashBankPersist },
+    ] = await Promise.all([
+      import("@/store/inventory-store"),
+      import("@/store/activity-log-store"),
+      import("@/store/cash-bank-store"),
+    ]);
+    // Let in-flight stock, audit and cash-bank writes land first so they can't undo the cleanup.
+    await Promise.all([flushInventorySnapshots(), flushActivityLogWrites(), flushCashBankPersist()]);
     await deleteCollectionDocument("jobCards", id);
     set((state) => ({
       jobCards: state.jobCards.filter((jc) => jc.id !== id),
     }));
     const removedIds = new Set([id]);
+    const removedInvoices = useInvoiceStore.getState().invoices.filter((inv) => inv.jobCardId === id);
     useInvoiceStore.setState((state) => {
       for (const inv of state.invoices) {
         if (inv.jobCardId === id) removedIds.add(inv.id);
       }
       return { invoices: state.invoices.filter((inv) => inv.jobCardId !== id) };
     });
+    // Daybook reads invoice payments and cash-bank receipts, so drop both locally.
+    const { useCashBankStore, cashBankReceiptBelongsToInvoices } = await import("@/store/cash-bank-store");
+    useCashBankStore.setState((state) => ({
+      transactions: state.transactions.filter((txn) => !cashBankReceiptBelongsToInvoices(txn, removedInvoices)),
+    }));
     useActivityLogStore.setState((state) => ({
       logs: state.logs.filter((log) => !removedIds.has(log.entityId)),
     }));
@@ -174,7 +187,7 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
     }));
     const { revalidateDomainResources, invalidateDomainResources } = await import("@/lib/domain-data-loader");
     invalidateDomainResources(["activityLogs", "walletTransactions", "dashboardStats"]);
-    await revalidateDomainResources(["parts", "stockMovements", "branchStocks", "customers"]);
+    await revalidateDomainResources(["parts", "stockMovements", "branchStocks", "customers", "cashBank", "invoices"]);
   },
 
   getNextJobNumber: () => {
