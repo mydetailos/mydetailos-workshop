@@ -147,8 +147,17 @@ interface InventoryStore {
     jobCard: JobCard,
     performedBy: string
   ) => { ok: boolean; error?: string };
-  /** Reverses all OUT stock movements for a job card — called on job card deletion. */
+  /** Reverses all OUT stock movements for a job card — called on job card cancellation. */
   revertDeductionForJobCard: (jobCardId: string, jobNumber: string) => void;
+}
+
+const pendingSnapshots = new Set<Promise<void>>();
+
+/** Waits for inventory snapshots already sent to the server. */
+export async function flushInventorySnapshots(): Promise<void> {
+  while (pendingSnapshots.size > 0) {
+    await Promise.all(pendingSnapshots);
+  }
 }
 
 function persistInventorySnapshot(get: () => InventoryStore): void {
@@ -185,11 +194,14 @@ function persistInventorySnapshot(get: () => InventoryStore): void {
   }
   if (tasks.length === 0) return;
 
-  void Promise.all(tasks).catch((err) => {
-    if (process.env.NODE_ENV !== "production") {
-      console.warn("Failed to persist inventory snapshot", err);
+  const pending: Promise<void> = Promise.allSettled(tasks).then((results) => {
+    pendingSnapshots.delete(pending);
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    if (failed && process.env.NODE_ENV !== "production") {
+      console.warn("Failed to persist inventory snapshot", failed.reason);
     }
   });
+  pendingSnapshots.add(pending);
 }
 
 function nextSerial(prefix: string, existing: string[], year: number): string {

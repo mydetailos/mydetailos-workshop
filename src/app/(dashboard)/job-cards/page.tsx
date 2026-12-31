@@ -1280,8 +1280,8 @@ export default function JobCardsPage() {
             <DialogTitle className="text-destructive">Delete Job Card?</DialogTitle>
             <DialogDescription className="pt-1">
               {deleteConfirmHasInvoice
-                ? "This job card has an invoice. Deleting it may impact billing records. This action cannot be undone."
-                : "Are you sure you want to delete this job card? This action cannot be undone."}
+                ? "This deletes the job card, all of its invoices and their audit trail. Any inventory it used goes back to stock. This action cannot be undone."
+                : "This deletes the job card, any invoices linked to it and their audit trail. Any inventory it used goes back to stock. This action cannot be undone."}
               {deleteConfirmJobCard && (
                 <span className="block mt-2 font-mono font-semibold text-foreground">{deleteConfirmJobCard.jobNumber} &mdash; {deleteConfirmJobCard.customerName}</span>
               )}

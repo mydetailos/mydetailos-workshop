@@ -17,6 +17,15 @@ interface ActivityLogStore {
   addLog: (entry: ActivityLog) => Promise<void>;
 }
 
+const pendingLogWrites = new Set<Promise<void>>();
+
+/** Waits for activity logs already sent to the server. */
+export async function flushActivityLogWrites(): Promise<void> {
+  while (pendingLogWrites.size > 0) {
+    await Promise.allSettled(pendingLogWrites);
+  }
+}
+
 export const useActivityLogStore = create<ActivityLogStore>((set, get) => ({
   logs: [],
   page: 1,
@@ -53,7 +62,13 @@ export const useActivityLogStore = create<ActivityLogStore>((set, get) => ({
   },
 
   addLog: async (entry) => {
-    await putCollectionDocument("activityLogs", entry.id, entry);
+    const write = putCollectionDocument("activityLogs", entry.id, entry);
+    pendingLogWrites.add(write);
+    try {
+      await write;
+    } finally {
+      pendingLogWrites.delete(write);
+    }
     set((s) => ({
       logs: [entry, ...s.logs],
     }));

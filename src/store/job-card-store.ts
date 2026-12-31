@@ -5,11 +5,6 @@ import { toast } from "sonner";
 import type { JobCard, PaginationParams } from "@/types";
 import { deleteCollectionDocument, putCollectionDocument } from "@/lib/collection-sync";
 import { apiGet, ApiError } from "@/lib/api-client";
-import {
-  loyaltyPointsEarned,
-  pointsRedeemedFromInvoice,
-} from "@/lib/customer-reward-config";
-import { useCustomerRewardSettingsStore } from "@/store/customer-reward-settings-store";
 import { refreshJobCardFromServer } from "@/lib/job-card-inspection-photo-upload";
 import { syncPickupFromJobCard } from "@/lib/sync-pickup-from-job-card";
 import { jobCardUpdateAllowed } from "@/lib/job-card-edit-policy";
@@ -17,39 +12,6 @@ import { evaluateJobCardPricingWrite } from "@/lib/job-card-pricing-rbac";
 import { userHasPermission } from "@/lib/rbac";
 import { useAuthStore } from "@/store/auth-store";
 import { useInvoiceStore } from "@/store/invoice-store";
-
-function rewardPointReversalForInvoice(invoice: {
-  subtotal: number;
-  rewardDiscount?: number;
-  rewardPointsRedeemed?: number;
-  discountAmount?: number;
-  referralDiscount?: number;
-  grandTotal: number;
-  payments: Array<{ amount: number }>;
-  walletAmountUsed?: number;
-}): { shouldReverse: boolean; pointsEarned: number; pointsRedeemed: number } {
-  const totalPaid =
-    invoice.payments.reduce((sum, payment) => sum + payment.amount, 0) +
-    (invoice.walletAmountUsed || 0);
-  const isFullyPaid = totalPaid >= invoice.grandTotal - 0.01;
-  if (!isFullyPaid) {
-    return { shouldReverse: false, pointsEarned: 0, pointsRedeemed: 0 };
-  }
-  const pointsRedeemed = pointsRedeemedFromInvoice(invoice);
-  const discountAmt = invoice.discountAmount || 0;
-  const refDiscount = invoice.referralDiscount || 0;
-  const rewardDiscountInr = invoice.rewardDiscount || 0;
-  const taxable = Math.max(0, invoice.subtotal - discountAmt - rewardDiscountInr - refDiscount);
-  const rewardCfg = useCustomerRewardSettingsStore.getState();
-  const pointsEarned = loyaltyPointsEarned(taxable, {
-    pointsPer100: rewardCfg.pointsPer100,
-    pointValue: rewardCfg.pointValue,
-    referralBonus: rewardCfg.referralBonus,
-    minRedeem: rewardCfg.minRedeem,
-    ...(rewardCfg.maxRedeem != null ? { maxRedeem: rewardCfg.maxRedeem } : {}),
-  });
-  return { shouldReverse: true, pointsEarned, pointsRedeemed };
-}
 
 interface JobCardStore {
   jobCards: JobCard[];
@@ -136,7 +98,7 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
       toast.error("This job card can no longer be edited");
       return false;
     }
-    // Stock is returned only when a job that already took it (at Ready) is cancelled.
+    // Stock is returned when a job that already took it (at Ready) is cancelled.
     const returnStock =
       updates.status === "CANCELLED" && prev.status !== "CANCELLED" && !!prev.inventoryConsumedAt;
     const next = { ...prev, ...updates, ...(returnStock ? { inventoryConsumedAt: undefined } : {}) };
@@ -182,59 +144,37 @@ export const useJobCardStore = create<JobCardStore>((set, get) => ({
   },
 
   deleteJobCard: async (id) => {
-    // Deleting never returns stock; only cancelling does (see updateJobCard).
-    // 1. Find and delete linked invoice, reversing any wallet deduction first.
-    const invoiceStore = useInvoiceStore.getState();
-    const linkedInvoice = invoiceStore.invoices.find((inv) => inv.jobCardId === id);
-    if (linkedInvoice) {
-      // Reverse wallet amount used so customer balance is restored.
-      const walletUsed = linkedInvoice.walletAmountUsed ?? 0;
-      if (walletUsed > 0 && linkedInvoice.customerId) {
-        try {
-          const { useCustomerStore } = await import("@/store/customer-store");
-          await useCustomerStore.getState().creditWallet(
-            linkedInvoice.customerId,
-            walletUsed,
-            "CREDIT",
-            `Wallet refund — job card ${id} deleted`
-          );
-        } catch {
-          // Non-critical: invoice deletion proceeds even if wallet reversal fails.
-        }
-      }
-
-      const rewardReversal = rewardPointReversalForInvoice(linkedInvoice);
-      if (rewardReversal.shouldReverse && linkedInvoice.customerId) {
-        try {
-          const { useCustomerStore } = await import("@/store/customer-store");
-          const buyer = useCustomerStore
-            .getState()
-            .customers.find((customer) => customer.id === linkedInvoice.customerId);
-          if (buyer) {
-            const nextRewardPoints = Math.max(
-              0,
-              buyer.rewardPoints - rewardReversal.pointsEarned + rewardReversal.pointsRedeemed
-            );
-            const nextTotalVisits = Math.max(0, (buyer.totalVisits || 0) - 1);
-            await useCustomerStore.getState().updateCustomer(buyer.id, {
-              rewardPoints: nextRewardPoints,
-              totalVisits: nextTotalVisits,
-            });
-          }
-        } catch {
-          // Non-critical: invoice deletion proceeds even if reward reversal fails.
-        }
-      }
-
-      // Delete the invoice (and its payments) from DB and store.
-      await invoiceStore.deleteInvoice(linkedInvoice.id);
-    }
-
-    // 2. Delete the job card.
+    // The server also returns used stock and removes the job's invoices and audit trail.
+    const [{ useInventoryStore, flushInventorySnapshots }, { useActivityLogStore, flushActivityLogWrites }] =
+      await Promise.all([import("@/store/inventory-store"), import("@/store/activity-log-store")]);
+    // Let in-flight stock and audit writes land first so they can't undo the cleanup.
+    await Promise.all([flushInventorySnapshots(), flushActivityLogWrites()]);
     await deleteCollectionDocument("jobCards", id);
     set((state) => ({
       jobCards: state.jobCards.filter((jc) => jc.id !== id),
     }));
+    const removedIds = new Set([id]);
+    useInvoiceStore.setState((state) => {
+      for (const inv of state.invoices) {
+        if (inv.jobCardId === id) removedIds.add(inv.id);
+      }
+      return { invoices: state.invoices.filter((inv) => inv.jobCardId !== id) };
+    });
+    useActivityLogStore.setState((state) => ({
+      logs: state.logs.filter((log) => !removedIds.has(log.entityId)),
+    }));
+    // Block inventory snapshots until the server's updated stock is loaded.
+    useInventoryStore.setState((state) => ({
+      hydratedCollections: {
+        ...state.hydratedCollections,
+        parts: false,
+        stockMovements: false,
+        branchStocks: false,
+      },
+    }));
+    const { revalidateDomainResources, invalidateDomainResources } = await import("@/lib/domain-data-loader");
+    invalidateDomainResources(["activityLogs", "walletTransactions", "dashboardStats"]);
+    await revalidateDomainResources(["parts", "stockMovements", "branchStocks", "customers"]);
   },
 
   getNextJobNumber: () => {

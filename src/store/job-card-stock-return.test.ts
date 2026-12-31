@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { JobCard, Part } from "@/types";
+import type { Invoice, JobCard, Part } from "@/types";
 
 vi.mock("@/lib/collection-sync", () => ({
   putCollectionDocument: vi.fn(async () => {}),
@@ -7,6 +7,14 @@ vi.mock("@/lib/collection-sync", () => ({
   deleteCollectionDocument: vi.fn(async () => {}),
 }));
 
+vi.mock("@/lib/domain-data-loader", () => ({
+  revalidateDomainResources: vi.fn(async () => {}),
+  invalidateDomainResources: vi.fn(),
+}));
+
+import { deleteCollectionDocument, postCollectionSnapshot } from "@/lib/collection-sync";
+import { revalidateDomainResources } from "@/lib/domain-data-loader";
+import { useInvoiceStore } from "@/store/invoice-store";
 import { useInventoryStore } from "@/store/inventory-store";
 import { useJobCardStore } from "@/store/job-card-store";
 import { getCanonicalStockSecondary } from "@/lib/inventory/multi-unit";
@@ -62,10 +70,37 @@ describe("stock on job card cancel and delete", () => {
     expect(stock()).toEqual({ canonical: getCanonicalStockSecondary(start), count: start.quantity });
   });
 
-  it.each(PAIRS)("keeps %s / %s stock deducted when a Ready job is deleted", async (...pair) => {
-    readyJob(pair);
-    const afterReady = stock();
+  it("leaves delete cleanup to the server and reloads stock", async () => {
+    readyJob(PAIRS[0]);
+    useInvoiceStore.setState({
+      invoices: [
+        { id: "inv-1", jobCardId: "job" },
+        { id: "inv-2", jobCardId: "job" },
+        { id: "inv-3", jobCardId: "other" },
+      ] as Invoice[],
+    });
     await useJobCardStore.getState().deleteJobCard("job");
-    expect(stock()).toEqual(afterReady);
+    expect(deleteCollectionDocument).toHaveBeenCalledWith("jobCards", "job");
+    expect(useInvoiceStore.getState().invoices.map((inv) => inv.id)).toEqual(["inv-3"]);
+    expect(revalidateDomainResources).toHaveBeenCalledWith(
+      expect.arrayContaining(["parts", "stockMovements", "branchStocks"])
+    );
+  });
+
+  it("waits for an in-flight stock save before deleting", async () => {
+    let finishSave = () => {};
+    vi.mocked(postCollectionSnapshot).mockImplementationOnce(
+      () => new Promise<void>((resolve) => (finishSave = resolve))
+    );
+    vi.mocked(deleteCollectionDocument).mockClear();
+    useInventoryStore.setState({ hydratedCollections: { stockMovements: true } });
+    readyJob(PAIRS[0]);
+    const deleting = useJobCardStore.getState().deleteJobCard("job");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(deleteCollectionDocument).not.toHaveBeenCalled();
+    finishSave();
+    await deleting;
+    expect(deleteCollectionDocument).toHaveBeenCalledWith("jobCards", "job");
+    useInventoryStore.setState({ hydratedCollections: {} });
   });
 });
